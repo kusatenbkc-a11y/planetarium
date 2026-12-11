@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <!--
+  デザインシステム（ds）。
+  正本は docs/planetarium_reservation_A.html、説明は docs/DESIGN_SYSTEM.md（食い違ったら正本の見た目が優先）。
+  正本にない部品（入力欄・タブ・状態の印・チェックなど）は、DESIGN_SYSTEM.md の原則に沿ってここで足している：
+    ・紺で塗るのは主ボタン（正本の「予約する」と同じ光沢）と、入場チェックの ✓ だけ。ほかは白いカプセル
+    ・金（--gold）は線・飾りだけ。金系の文字や★の塗りは --gold-ink
+    ・色は正本のトークンだけ。例外は取り消し・エラーの赤（--danger）で、文字と淡い地にだけ使う
+  §8-1（ドームに重なったカードの補足文字が薄い）は、推奨どおり --muted-glass で直している。
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* 色（正本と同じ） */
+  --ink:#0b1026; --navy:#0b1337; --navy-2:#192361; --indigo:#2a3a8f;
+  --gold:#c9a45a; --gold-ink:#8a6a2c; --muted:#5b627e; --line:rgba(11,16,38,.10);
+  /* 色（DESIGN_SYSTEM.md §8-1 の推奨）：ドームに重なるカードの補足文字 */
+  --muted-glass:#2e3450;
+  /* 色（追加）：取り消し・エラーの文字と淡い地にだけ使う（面では塗らない） */
+  --danger:#a3213a; --danger-ink:#8c1d31;
+  /* 形 */
+  --radius:24px; --radius-sm:16px;
+  /* 文字 */
+  --font-en:"Inter","Inter Display",system-ui,sans-serif;
+  --font-ja:"Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  /* 紺の光沢（主ボタン・入場チェック） */
+  --gloss-navy:radial-gradient(120% 90% at 50% 0%,#3e50b8 0%,#1b2878 45%,#0b1337 100%);
+  --gloss-navy-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -8px 14px -8px rgba(0,0,0,.5),0 0 0 1px rgba(11,19,55,.6),0 10px 20px -8px rgba(25,35,97,.7);
+  --gold-fill:linear-gradient(180deg,rgba(255,248,230,.9),rgba(247,234,200,.7));
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:#fff}
+body{font-family:var(--font-ja);color:var(--ink);-webkit-font-smoothing:antialiased;min-height:100vh;background:#fff;line-height:1.6}
+.en{font-family:var(--font-en)}
+.num{font-family:var(--font-en);font-variant-numeric:tabular-nums}
+.hidden{display:none!important}
+.nw{white-space:nowrap}
+.nb{display:inline-block}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+
+/* ---------- ページ ---------- */
+.page{position:relative;z-index:1;max-width:480px;margin:0 auto;padding:36px 18px 56px}
+.page--wide{max-width:760px}
+.stack{display:flex;flex-direction:column;gap:12px}
+
+/* ---------- ヘッダー ---------- */
+.kicker{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;font-size:12px;font-weight:700;letter-spacing:.28em}
+.kicker-sub{font-weight:500;letter-spacing:.18em;color:var(--muted);font-size:11.5px}
+.kicker-sep{width:1px;height:11px;background:rgba(11,16,38,.25)}
+.wordmark{font-family:var(--font-en);font-weight:900;letter-spacing:-.045em;line-height:.9;
+  font-size:clamp(48px,15vw,68px);color:var(--ink);margin:14px 0 0 -2px}
+.wordmark small{display:block;font-size:13px;font-weight:600;letter-spacing:.38em;line-height:1;
+  margin:14px 0 0 3px;color:var(--navy-2);text-transform:uppercase}
+.wordmark--sm{font-size:clamp(36px,11vw,46px)}
+.wordmark--sm small{margin-top:10px}
+.facts{display:flex;align-items:center;gap:12px;margin-top:22px;flex-wrap:wrap}
+.facts .date{font-family:var(--font-en);font-weight:800;font-size:22px;letter-spacing:-.02em}
+.facts .sep{width:1px;height:16px;background:rgba(11,16,38,.25)}
+.facts .cap{font-size:13px;font-weight:600}
+.facts .cap b{font-family:var(--font-en);font-size:16px;font-weight:800}
+.venue{margin-top:8px;font-size:13px;font-weight:700;letter-spacing:.04em}
+.venue span{font-size:11px;font-weight:500;color:var(--muted);letter-spacing:.2em;margin-right:10px}
+
+/* 英字の見出し＋金の線 */
+.section-label{display:flex;align-items:center;gap:10px;margin:30px 2px 12px;
+  font-family:var(--font-en);font-size:11px;font-weight:700;letter-spacing:.3em;color:var(--navy-2)}
+.section-label::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--gold),transparent)}
+
+/* ---------- 文 ---------- */
+.heading{font-size:18px;font-weight:700;line-height:1.5;letter-spacing:.01em}
+.text{font-size:14px;line-height:1.85}
+.text b{font-weight:700}
+.notice,.note{font-size:12.5px;line-height:1.85;color:var(--muted)}
+.notice b,.note b{color:var(--ink);font-weight:700}
+.notice{margin-top:16px}
+.note + .note{margin-top:4px}
+.center{text-align:center}
+.mt{margin-top:14px}
+
+/* ---------- ガラスのカード ---------- */
+.card{position:relative;display:block;padding:18px;border-radius:var(--radius);isolation:isolate;
+  background:linear-gradient(180deg,rgba(255,255,255,.78) 0%,rgba(255,255,255,.52) 55%,rgba(238,242,255,.58) 100%);
+  -webkit-backdrop-filter:blur(10px) saturate(160%);backdrop-filter:blur(10px) saturate(160%);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255,255,255,.95),
+    inset 0 -10px 18px -10px rgba(25,35,97,.16),
+    inset 0 0 0 .5px rgba(255,255,255,.5),
+    0 1px 2px rgba(11,16,38,.06),
+    0 12px 28px -14px rgba(11,19,55,.35);
+  transition:transform .25s var(--ease),box-shadow .25s}
+.card::before{ /* 上半分の映り込み */
+  content:"";position:absolute;inset:1px 1px 45% 1px;
+  border-radius:calc(var(--radius) - 1px) calc(var(--radius) - 1px) 40% 40% / calc(var(--radius) - 1px) calc(var(--radius) - 1px) 18px 18px;
+  background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,0));pointer-events:none;z-index:-1}
+.card::after{ /* 縁のグラデーション */
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+  background:linear-gradient(170deg,rgba(255,255,255,1),rgba(255,255,255,.25) 35%,rgba(25,35,97,.10) 70%,rgba(25,35,97,.22));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.card--row{display:flex;align-items:center;gap:12px;padding:16px 14px 16px 18px}  /* 正本のタイムテーブルの行 */
+.card--flush{padding:0}
+.card-body{flex:1;min-width:0}
+.card.is-open{box-shadow:
+    inset 0 1.5px 0 rgba(255,255,255,.95),inset 0 -10px 18px -10px rgba(25,35,97,.16),
+    0 0 0 1.5px rgba(201,164,90,.55),0 14px 32px -14px rgba(11,19,55,.45)}
+.card.is-ended{opacity:.5}
+/* カードの中の囲み（公演の情報などを入れ子で見せる） */
+.inset{margin-top:14px;padding:14px 16px;border-radius:var(--radius-sm);
+  background:linear-gradient(180deg,rgba(238,242,255,.55),rgba(255,255,255,.6));box-shadow:inset 0 0 0 1px var(--line)}
+
+/* ---------- 公演の表示 ---------- */
+.row-time{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.time{font-family:var(--font-en);font-weight:800;font-size:20px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.time-end{font-weight:500;font-size:13px;color:var(--muted);margin-left:3px;letter-spacing:0}
+.title{font-size:17px;font-weight:700;line-height:1.4;margin-top:6px;letter-spacing:.01em;overflow-wrap:anywhere}
+.title .sub{display:block;font-size:12.5px;font-weight:500;color:var(--muted);margin-top:1px}
+.meta{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.meta b,.seats b{font-family:var(--font-en);font-weight:800;color:var(--ink);font-size:13px}
+.meta small,.seats small{font-family:var(--font-en);font-size:11px;margin-left:1px}
+.meter{height:3px;border-radius:3px;background:rgba(11,16,38,.08);margin-top:9px;overflow:hidden;max-width:170px}
+.meter i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--navy-2),#5a6ad0)}
+
+/* ---------- タイムテーブル（予約画面。正本そのまま） ---------- */
+.tt{position:relative;isolation:isolate;padding-top:2px}
+/* 恒星球：画面に固定。上端は「読み込み時の見出し線のすぐ下」（dome.html が --dome-top を設定） */
+.dome{position:fixed;z-index:-1;pointer-events:none;
+  top:var(--dome-top,100vh);                         /* JS実行前は画面外 */
+  left:max(0px,calc(50% - 240px));width:min(100%,480px);
+  height:100vh;height:100lvh}
+.dome canvas{display:block;width:100%;height:100%}
+.list{position:relative;z-index:1;display:flex;flex-direction:column;gap:12px}
+.tt .privacy{position:relative;z-index:1}
+.tt .foot{position:relative}
+/* §8-1：ドームに重なるカードの補足文字は濃くする */
+.tt .card .time-end,.tt .card .title .sub,.tt .card .meta{color:var(--muted-glass)}
+
+/* 右端のカプセル：予約する（紺）・受付前・満席・終了・中止（白） */
+.act{flex:none;width:92px;height:64px;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  position:relative;border:0;font:inherit;
+  background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(232,236,250,.75));
+  box-shadow:inset 0 1px 0 #fff,inset 0 -6px 10px -6px rgba(25,35,97,.18),0 0 0 1px rgba(11,16,38,.07),0 4px 10px -6px rgba(11,19,55,.3)}
+.act-main{font-size:14px;font-weight:700;color:var(--ink)}
+.act-sub{font-family:var(--font-en);font-size:11.5px;font-weight:600;color:var(--muted);letter-spacing:.02em}
+.act--open{cursor:pointer;flex-direction:row;gap:6px;background:var(--gloss-navy);box-shadow:var(--gloss-navy-shadow)}
+.act--open::before{content:"";position:absolute;inset:2px 6px 52% 6px;border-radius:16px 16px 40% 40%;
+  background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0))}
+.act--open .act-main{color:#fff}
+.act-arrow{width:7px;height:7px;border-top:2px solid #fff;border-right:2px solid #fff;transform:rotate(45deg);margin-left:-1px}
+.act--open:active{transform:scale(.97)}
+.act--full .act-main{color:var(--muted)}
+.act--canceled .act-main{color:var(--danger)}   /* 追加：公演中止 */
+.card.is-ended .act{background:rgba(255,255,255,.5)}
+
+/* バッジ：対象年齢（枠）・子供向け（金）・R指定（黒） */
+.badge{font-family:var(--font-en);font-size:10.5px;font-weight:700;line-height:1;padding:4px 8px;border-radius:999px;
+  border:1px solid rgba(11,16,38,.22);color:var(--ink);background:rgba(255,255,255,.5);letter-spacing:.02em;white-space:nowrap}
+.badge--kids{font-family:var(--font-ja);border-color:rgba(201,164,90,.6);color:var(--gold-ink);background:var(--gold-fill)}
+.badge--r{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+/* 状態の印 */
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;line-height:1;padding:6px 11px 6px 9px;
+  border-radius:999px;background:rgba(25,35,97,.07);color:var(--navy-2);white-space:nowrap}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill--gold{background:var(--gold-fill);color:var(--gold-ink);box-shadow:inset 0 0 0 1px rgba(201,164,90,.5)}
+.pill--ink{background:var(--ink);color:#fff}
+.pill--muted{background:rgba(11,16,38,.05);color:var(--muted)}
+.pill--danger{background:rgba(163,33,58,.08);color:var(--danger-ink)}
+.row-time .pill{margin-left:auto}
+
+/* ---------- ボタン ---------- */
+.btn{appearance:none;-webkit-appearance:none;border:0;font:inherit;cursor:pointer;text-decoration:none;
+  position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;gap:8px;
+  width:100%;min-height:54px;padding:0 20px;border-radius:20px;font-size:14px;font-weight:700;color:var(--ink);
+  background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(232,236,250,.75));
+  box-shadow:inset 0 1px 0 #fff,inset 0 -6px 10px -6px rgba(25,35,97,.18),0 0 0 1px rgba(11,16,38,.07),0 4px 10px -6px rgba(11,19,55,.3);
+  transition:transform .15s var(--ease)}
+.btn:active{transform:scale(.97)}
+.btn--primary{color:#fff;background:var(--gloss-navy);box-shadow:var(--gloss-navy-shadow)}
+.btn--danger{color:var(--danger)}  /* 白いカプセルのまま、文字だけ赤 */
+.btn--primary::before{content:"";position:absolute;inset:2px 8px 52% 8px;border-radius:16px 16px 40% 40%;
+  background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0));pointer-events:none;z-index:-1}
+.btn:disabled{cursor:default;transform:none;color:var(--muted);
+  background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(236,238,246,.75));box-shadow:0 0 0 1px rgba(11,16,38,.07)}
+.btn:disabled::before{display:none}
+.btn--sm{width:auto;min-height:38px;padding:0 14px;border-radius:13px;font-size:13px}
+.btn-arrow{width:7px;height:7px;border-top:2px solid currentColor;border-right:2px solid currentColor;transform:rotate(45deg);margin-left:-1px}
+.actions{display:flex;gap:10px;margin-top:20px}
+.actions > .btn{flex:1}
+.actions--sm{flex-wrap:wrap;gap:8px;margin-top:14px}
+.actions--sm > .btn{flex:0 0 auto}
+
+/* ---------- 入力 ---------- */
+.field{display:block;margin-top:16px}
+.field:first-child{margin-top:0}
+.field-label{display:block;font-size:12px;font-weight:700;letter-spacing:.06em;margin:0 0 7px 2px}
+.field-help{display:block;font-size:11.5px;color:var(--muted);margin-top:6px;text-align:right;font-variant-numeric:tabular-nums}
+.input{display:block;width:100%;font:inherit;font-size:16px;color:var(--ink);padding:14px 16px;border:0;border-radius:var(--radius-sm);
+  background-color:rgba(255,255,255,.92);box-shadow:inset 0 1px 2px rgba(11,16,38,.08),0 0 0 1px rgba(11,16,38,.13);transition:box-shadow .2s}
+.input::placeholder{color:rgba(91,98,126,.6)}
+.input:focus{outline:none;box-shadow:inset 0 1px 2px rgba(11,16,38,.08),0 0 0 1.5px var(--navy-2),0 0 0 5px rgba(42,58,143,.12)}
+textarea.input{resize:vertical;line-height:1.75}
+select.input{appearance:none;-webkit-appearance:none;padding-right:46px;cursor:pointer;
+  background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:calc(100% - 24px) 52%,calc(100% - 18px) 52%;background-size:6px 6px;background-repeat:no-repeat}
+
+/* 一覧（見出し：内容） */
+.kv{display:grid;grid-template-columns:auto 1fr;margin-top:14px;border-top:1px solid var(--line)}
+.kv dt,.kv dd{padding:11px 0;border-bottom:1px solid var(--line);display:flex;align-items:center}
+.kv dt{font-size:12px;color:var(--muted);letter-spacing:.06em;padding-right:16px;white-space:nowrap}
+.kv dd{justify-content:flex-end;text-align:right;font-size:14px;font-weight:700;overflow-wrap:anywhere;min-width:0}
+.kv .big{font-family:var(--font-en);font-weight:800;font-size:22px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
+
+/* ---------- お知らせ ---------- */
+.alert{margin-top:18px;padding:13px 16px;border-radius:var(--radius-sm);font-size:13px;line-height:1.75;font-weight:500}
+.alert--error{background:rgba(163,33,58,.06);color:var(--danger-ink);box-shadow:inset 0 0 0 1px rgba(163,33,58,.22)}
+.alert--warn{background:var(--gold-fill);color:var(--gold-ink);box-shadow:inset 0 0 0 1px rgba(201,164,90,.55)}
+/* 目立たせたい案内（カードの中の金の縁の枠）。見出しの左に金の線 */
+.callout{margin-top:18px;padding:16px;border-radius:var(--radius-sm);background:var(--gold-fill);box-shadow:inset 0 0 0 1px rgba(201,164,90,.55)}
+.callout-title{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;line-height:1.5}
+.callout-title::before{content:"";flex:none;width:14px;height:1px;background:var(--gold)}
+.callout .text{margin-top:6px;font-size:13.5px}
+.callout .note{margin-top:6px}
+.callout .btn{margin-top:14px}
+
+/* 読み込み中 */
+.loading{display:flex;flex-direction:column;align-items:center;gap:12px;padding:40px 0;font-size:12px;color:var(--muted);letter-spacing:.1em}
+.loading::before{content:"";width:22px;height:22px;border-radius:50%;border:2px solid rgba(25,35,97,.14);border-top-color:var(--navy-2);animation:ds-spin .9s linear infinite}
+@keyframes ds-spin{to{transform:rotate(360deg)}}
+
+/* 完了の印（紺の光沢の丸にチェック） */
+.mark{display:block;position:relative;width:56px;height:56px;margin:4px auto 16px;border-radius:50%;
+  background:linear-gradient(180deg,#fff,#e8ecfa);
+  box-shadow:inset 0 1px 0 #fff,inset 0 -6px 10px -6px rgba(25,35,97,.18),0 0 0 1px rgba(201,164,90,.55),0 8px 18px -10px rgba(11,19,55,.4)}
+.mark::after{content:"";position:absolute;left:22px;top:14px;width:10px;height:20px;border:solid var(--navy-2);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+
+/* 時刻を大きく見せる（〜から回答できます など） */
+.bigtime{margin:16px 0 6px;text-align:center}
+.bigtime-label{font-family:var(--font-en);font-size:10.5px;font-weight:700;letter-spacing:.3em;color:var(--navy-2)}
+.bigtime-value{font-family:var(--font-en);font-weight:800;font-size:44px;letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums}
+
+/* ---------- タブ（切り替え） ---------- */
+.seg{display:flex;gap:4px;padding:4px;border-radius:18px;
+  background:linear-gradient(180deg,rgba(238,242,255,.7),rgba(255,255,255,.7));box-shadow:inset 0 1px 2px rgba(11,16,38,.08),0 0 0 1px rgba(11,16,38,.07)}
+.seg-btn{flex:1;appearance:none;-webkit-appearance:none;border:0;font:inherit;font-size:13px;font-weight:700;color:var(--muted);
+  background:transparent;min-height:40px;padding:0 10px;border-radius:14px;cursor:pointer}
+.seg-btn.on{color:var(--ink);background:linear-gradient(180deg,#fff,rgba(232,236,250,.9));
+  box-shadow:inset 0 1px 0 #fff,inset 0 -6px 10px -6px rgba(25,35,97,.18),0 0 0 1px rgba(11,16,38,.08),0 4px 10px -6px rgba(11,19,55,.35)}
+.seg-btn:disabled{cursor:default;color:rgba(91,98,126,.6);font-weight:500;font-size:12px}
+
+/* ---------- 数字のまとめ ---------- */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px 20px}
+.stat-label{font-size:11.5px;color:var(--muted);letter-spacing:.06em}
+.stat-value{font-family:var(--font-en);font-weight:800;font-size:26px;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums}
+.stat-value small{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:0;margin-left:2px}
+.stat-alert{display:block;font-size:11.5px;font-weight:700;color:var(--danger-ink);margin-top:2px}
+
+/* ---------- 開閉できるカード ---------- */
+.acc > summary{display:block;list-style:none;cursor:pointer;position:relative;padding:16px 46px 16px 18px;border-radius:var(--radius)}
+.acc > summary::-webkit-details-marker{display:none}
+.acc > summary::after{content:"";position:absolute;right:22px;top:24px;width:8px;height:8px;
+  border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .2s var(--ease)}
+.acc[open] > summary::after{transform:translateY(4px) rotate(-135deg)}
+.acc-body{padding:0 18px 6px}
+.acc-empty{padding:2px 0 14px}
+
+/* ---------- 予約の行（管理画面） ---------- */
+.res{display:flex;align-items:flex-start;gap:10px;padding:14px 0;border-top:1px solid var(--line)}
+.res-main{flex:1;min-width:0}
+.res-name{font-size:15px;font-weight:700}
+.res-party{font-family:var(--font-en);font-size:12.5px;font-weight:700;color:var(--muted);margin-left:8px}
+.res-email{font-size:12.5px;overflow-wrap:anywhere}
+.res-meta{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:2px}
+.res-notice{font-size:12px;font-weight:700;color:var(--danger-ink);margin-top:2px}
+.res-side{flex:none}
+.res.canceled .res-name,.res.canceled .res-email{color:var(--muted);text-decoration:line-through}
+.res.in .res-main{opacity:.45}
+
+/* チェック（押しやすいよう 44px 四方） */
+.check{flex:none;display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin:-9px 0 0 -8px;cursor:pointer}
+.check input{appearance:none;-webkit-appearance:none;position:relative;width:28px;height:28px;margin:0;border-radius:9px;cursor:pointer;
+  background:#fff;box-shadow:inset 0 1px 2px rgba(11,16,38,.1),0 0 0 1.5px rgba(11,16,38,.24);transition:background .15s,box-shadow .15s}
+.check input:checked{background:var(--gloss-navy);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 0 0 1px rgba(11,19,55,.6),0 4px 10px -4px rgba(25,35,97,.6)}
+.check input:checked::after{content:"";position:absolute;left:10px;top:5px;width:6px;height:12px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.check input:disabled{opacity:.6;cursor:default}
+
+/* ---------- 星 ---------- */
+/* 表示用。端数は塗りの幅で表す */
+.stars{position:relative;display:inline-block;line-height:1;letter-spacing:2px;white-space:nowrap}
+.stars-bg{color:rgba(11,16,38,.12)}
+.stars-fg{position:absolute;left:0;top:0;overflow:hidden;color:var(--gold-ink)}
+/* 入力用 */
+.rate{display:flex;gap:4px}
+.rate button{flex:1;appearance:none;-webkit-appearance:none;border:0;background:transparent;font:inherit;font-size:38px;line-height:1;
+  padding:8px 0;min-height:56px;color:rgba(11,16,38,.12);cursor:pointer;transition:color .15s,transform .15s var(--ease)}
+.rate button.on{color:var(--gold-ink);text-shadow:0 2px 10px rgba(201,164,90,.4)}
+.rate button:active{transform:scale(.9)}
+/* 評価のまとめ */
+.score{display:flex;align-items:flex-end;gap:14px}
+.score-num{font-family:var(--font-en);font-weight:900;font-size:56px;letter-spacing:-.04em;line-height:.9;font-variant-numeric:tabular-nums}
+.score .stars{font-size:20px;margin-bottom:5px}
+.dist{display:grid;gap:8px;margin-top:18px}
+.dist-row{display:grid;grid-template-columns:2.4em 1fr 3em;align-items:center;gap:10px;font-family:var(--font-en);font-size:12px;font-weight:700}
+.dist-row .meter{margin:0;max-width:none;height:6px}
+.dist-pct{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+/* 感想 */
+.cmt{padding:14px 0;border-top:1px solid var(--line)}
+.cmt:first-child{border-top:0;padding-top:4px}
+.cmt-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.cmt-head .stars{font-size:15px}
+.cmt-text{font-size:14px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* ---------- フッター ---------- */
+.privacy{margin-top:34px;padding:20px 18px;border-radius:20px;background:rgba(255,255,255,.7);
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--line)}
+.privacy h3{font-size:13px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.privacy h3::before{content:"";width:14px;height:1px;background:var(--gold)}
+.privacy ul{list-style:none;display:grid;gap:8px}
+.privacy li{font-size:11.5px;line-height:1.8;color:var(--muted);padding-left:12px;position:relative}
+.privacy li::before{content:"";position:absolute;left:0;top:.8em;width:4px;height:4px;border-radius:1px;background:rgba(11,16,38,.3);transform:rotate(45deg)}
+.foot{margin-top:40px;text-align:center;font-family:var(--font-en);font-size:10.5px;letter-spacing:.3em;color:rgba(11,16,38,.4)}
+.foot--on-dome{color:rgba(220,228,255,.7)}  /* 恒星球（ドーム）の上に重なるとき（予約画面） */
+
+@media (prefers-reduced-motion:reduce){
+  .loading::before{animation-duration:3s}
+  .card,.btn,.rate button,.acc > summary::after{transition:none}
+}
+</style>
+
+</head>
+<body>
+<main class="page page--wide">
+  <header class="hero">
+    <p class="kicker">草津天文研究会<span class="kicker-sep"></span><span class="kicker-sub">予約管理</span></p>
+    <h1 class="wordmark wordmark--sm">Planetarium<small>Admin</small></h1>
+  </header>
+  <div id="error" class="alert alert--error hidden" role="alert"></div>
+
+  <section id="screen-login" data-screen class="hidden">
+    <div class="section-label">LOGIN</div>
+    <form class="card" id="loginForm">
+      <label class="field">
+        <span class="field-label">管理パスワード</span>
+        <input class="input" id="password" type="password" autocomplete="current-password">
+      </label>
+      <div class="actions"><button type="submit" class="btn btn--primary">ログイン<span class="btn-arrow" aria-hidden="true"></span></button></div>
+    </form>
+  </section>
+
+  <section id="screen-main" data-screen class="hidden">
+    <div id="debugBanner" class="alert alert--warn hidden"></div>
+    <div class="seg mt" role="tablist">
+      <button type="button" class="seg-btn on" data-tab="res">予約</button><button type="button" class="seg-btn" data-tab="rev">レビュー</button>
+    </div>
+    <div id="view-res">
+      <div class="section-label">OVERVIEW</div>
+      <div class="card">
+        <div class="stats" id="summary"></div>
+        <p class="note mt" id="purgeNote"></p>
+        <p class="note">この画面でできるのは、予約の確認と入場チェック（名前の左の□）だけです。予約の取り消しは、スプレッドシートの「予約」シートで「状態」を「キャンセル」に変えてください。</p>
+        <div class="actions actions--sm">
+          <button type="button" class="btn btn--sm" id="reload">再読み込み</button>
+          <button type="button" class="btn btn--sm" id="logout">ログアウト</button>
+        </div>
+      </div>
+      <div class="section-label">SHOWS</div>
+      <div class="stack" id="shows"></div>
+    </div>
+    <div id="view-rev" class="hidden">
+      <div id="reviews"><div class="loading">読み込み中…</div></div>
+    </div>
+  </section>
+
+  <p class="foot">KUSATSU ASTRONOMICAL SOCIETY</p>
+</main>
+
+<script>
+  /** HTML エスケープ */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  /* ---- デザインシステム（ds.html）の公演表示の部品 ---- */
+
+  /**
+   * 公演タイトル（書き方は Config.gs の SHOWS の説明のとおり）。
+   * \n はそこで改行（文字の大きさはそのまま）。| から後ろは小さい副題（.sub）。タイトルがなければ時刻
+   */
+  function dsTitle(s) {
+    if (!s.title) return esc(s.start) + '–' + esc(s.end) + ' の回';
+    var t = String(s.title), at = t.indexOf('|');
+    var lines = function (x) { return x.trim().split(/\s*\n\s*/).map(esc).join('<br>'); };
+    if (at < 0) return lines(t);
+    var sub = t.slice(at + 1).trim();
+    return lines(t.slice(0, at)) + (sub ? '<span class="sub">' + lines(sub) + '</span>' : '');
+  }
+
+  /** 公演タイトルを1行に（カレンダーなど）。サーバーの oneLine_（Shows.gs）と同じ */
+  function dsOneLine(s) {
+    var join = function (t) {
+      return t.trim().replace(/\s*\n\s*/g, function (m, i, str) {
+        return /[A-Za-z0-9]/.test(str.charAt(i - 1)) && /[A-Za-z0-9]/.test(str.charAt(i + m.length)) ? ' ' : '';
+      });
+    };
+    var t = String(s), at = t.indexOf('|');
+    if (at < 0) return join(t);
+    var main = join(t.slice(0, at)), sub = join(t.slice(at + 1));
+    return sub ? main + ' ～' + sub + '～' : main;
+  }
+
+  /** バッジは1つだけ：子供向け（金）、なければ対象年齢（枠。R指定は黒） */
+  function dsBadges(s) {
+    if (s.kids) return '<span class="badge badge--kids">子供向け</span>';
+    if (s.age) return '<span class="badge' + (/^R/i.test(s.age) ? ' badge--r' : '') + '">' + esc(s.age) + '</span>';
+    return '';
+  }
+
+  /** 時刻＋バッジの行と、タイトル。after はバッジのうしろに足す HTML（状態の印など） */
+  function dsShowHead(s, after) {
+    return '<div class="row-time"><span class="time">' + esc(s.start) +
+      '<span class="time-end">–' + esc(s.end) + '</span></span>' + dsBadges(s) + (after || '') + '</div>' +
+      '<div class="title">' + dsTitle(s) + '</div>';
+  }
+
+  /* ---- Apps Script の API（src/Api.gs）を呼ぶ ---- */
+  var API_URL = "https://script.google.com/macros/s/AKfycbzH36ZQbyyl277No8g7EK4kCjguIHqLbQ_XzwOussEdOTdfs84W8tgzO7ItxKT4aiZ3/exec";
+  var BOOKING_URL = "https://kusatenbkc-a11y.github.io/planetarium/";
+
+  /**
+   * API の関数を呼んで、戻り値を Promise で返す。失敗（サーバーのエラーを含む）は Error で reject。
+   * ログイン情報（Cookie）は送らない（credentials: 'omit'）。Google にログインしていても関係なく動かすため。
+   * 本文は text/plain のまま送る（事前確認なしで送れる）
+   */
+  function call(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return fetch(API_URL, {
+      method: 'POST',
+      body: JSON.stringify({ fn: fn, args: args }),
+      credentials: 'omit',
+      redirect: 'follow',
+    }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }).then(function (d) {
+      if (!d || d.error) throw new Error((d && d.error) || 'EMPTY');
+      return d.result;
+    });
+  }
+
+  /** URL の ?a=b の値 */
+  function param(name) {
+    return new URLSearchParams(location.search).get(name) || '';
+  }
+
+  function $(id) { return document.getElementById(id); }
+
+  function show(id) {
+    document.querySelectorAll('[data-screen]').forEach(function (el) {
+      el.classList.toggle('hidden', el.id !== id);
+    });
+    window.scrollTo(0, 0);
+  }
+</script>
+
+<script>
+  var token = sessionStorage.getItem('adminToken');
+  var busy = false;
+  var capacity = 0;
+  var openShows = {}; // 開いている公演（自動更新で閉じないように覚えておく）
+  var tab = 'res';
+  var STATUS_LABEL = { open: '受付中', upcoming: '受付前', full: '満席', closed: '受付終了', canceled: '公演中止' };
+  var STATUS_PILL = { open: 'pill--gold', upcoming: '', full: 'pill--ink', closed: 'pill--muted', canceled: 'pill--danger' };
+
+  function setError(msg) {
+    $('error').textContent = msg || '';
+    $('error').classList.toggle('hidden', !msg);
+  }
+
+  function handleFail(err) {
+    if (err && String(err.message || err).indexOf('AUTH') >= 0) {
+      sessionStorage.removeItem('adminToken');
+      token = null;
+      setError('ログインの有効期限が切れました。もう一度ログインしてください。');
+      show('screen-login');
+    } else {
+      setError('エラー: ' + (err && err.message ? err.message : err));
+    }
+  }
+
+  $('loginForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    call('adminLogin', $('password').value).then(function (res) {
+      if (!res.ok) return setError(res.message);
+      token = res.token;
+      sessionStorage.setItem('adminToken', token);
+      $('password').value = '';
+      setError('');
+      refresh();
+    }).catch(handleFail);
+  });
+
+  function mailMark(v) {
+    if (!v) return '−';
+    if (v === '送信済') return '✓';
+    return esc(v);
+  }
+
+  /** 数字のまとめの1項目 */
+  function stat(label, value, unit, alert) {
+    return '<div><div class="stat-label">' + label + '</div>' +
+      '<div class="stat-value">' + esc(value) + (unit ? '<small>' + unit + '</small>' : '') + '</div>' +
+      (alert ? '<span class="stat-alert">' + alert + '</span>' : '') + '</div>';
+  }
+
+  function load() {
+    return call('adminGetData', token).then(function (d) {
+      show('screen-main');
+      capacity = d.capacity;
+      // レビューは18:00まで開けない（サーバーも18:00まではデータを返さない）。
+      // 「設定」でオフのときは押せるようにして、オフになっていることを表示する
+      var revTab = document.querySelector('.seg .seg-btn[data-tab="rev"]');
+      var locked = d.reviewEnabled && !d.reviewOpen;
+      revTab.disabled = locked;
+      revTab.textContent = locked ? 'レビュー（' + d.reviewViewFrom + '〜）' : 'レビュー';
+      if (d.debugNow) {
+        $('debugBanner').textContent = 'DEBUG_NOW が設定されています（' + d.debugNow + '）。本番前にスクリプトプロパティから削除してください。';
+        $('debugBanner').classList.remove('hidden');
+      } else {
+        $('debugBanner').classList.add('hidden');
+      }
+      var total = d.shows.reduce(function (a, s) { return a + s.booked; }, 0);
+      $('summary').innerHTML =
+        stat('予約人数 合計', total, '/' + (d.capacity * d.shows.length) + '名') +
+        stat('本日のメール Brevo', d.brevoToday, '/' + d.brevoLimit, d.brevoKey ? '' : 'APIキー未設定') +
+        stat('Gmail予備 残り', d.gmailRemaining, '通') +
+        stat('更新', new Date(d.now).toLocaleTimeString('ja-JP', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit' }));
+      $('purgeNote').innerHTML = '個人情報の自動削除：' + (d.purgedAt
+        ? '<b>削除済み</b>（' + new Date(d.purgedAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' }) + '）'
+        : new Date(d.purgeAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' に実行予定');
+      $('shows').innerHTML = d.shows.map(renderShow).join('');
+      $('shows').querySelectorAll('details').forEach(function (el) {
+        el.addEventListener('toggle', function () { openShows[el.dataset.show] = el.open; });
+      });
+    }).catch(handleFail);
+  }
+
+  function renderShow(s) {
+    var items = s.reservations.map(function (r) {
+      var canceled = r.status !== '予約';
+      var mails = 'メール：完了 ' + mailMark(r.confirmMail) + '　通知 ' + mailMark(r.reminderMail) +
+        (canceled ? '　取消 ' + mailMark(r.cancelMail) : '');
+      var check = canceled ? '' :
+        '<label class="check" title="入場"><input type="checkbox" data-checkin="' + esc(r.id) + '"' +
+          (r.checkedIn ? ' checked' : '') + ' aria-label="' + esc(r.name) + ' 様 入場"></label>';
+      return '<div class="res' + (canceled ? ' canceled' : '') + (r.checkedIn && !canceled ? ' in' : '') + '">' + check +
+        '<div class="res-main">' +
+          '<div class="res-name">' + esc(r.name) + '<span class="res-party">' + r.party + '名</span></div>' +
+          '<div class="res-email">' + esc(r.email) + '</div>' +
+          '<div class="res-meta">' + esc(r.createdAt) + '　#' + esc(r.id) + '</div>' +
+          '<div class="res-meta">' + mails + '</div>' +
+          (r.notice ? '<div class="res-notice">' + esc(r.notice) + '</div>' : '') +
+        '</div>' +
+        (canceled ? '<div class="res-side"><span class="pill ' + (r.status === '公演中止' ? 'pill--danger' : 'pill--muted') + '">' +
+          (r.status === '公演中止' ? '公演中止' : '取消済') + '</span></div>' : '') +
+        '</div>';
+    }).join('');
+    var active = s.reservations.filter(function (r) { return r.status === '予約'; });
+    var entered = active.filter(function (r) { return r.checkedIn; }).length;
+    var pill = '<span class="pill ' + STATUS_PILL[s.status] + '">' + STATUS_LABEL[s.status] + '</span>';
+    return '<div class="card card--flush' + (s.status === 'open' ? ' is-open' : '') + '">' +
+      '<details class="acc" data-show="' + s.id + '"' + (openShows[s.id] ? ' open' : '') + '>' +
+      '<summary>' + dsShowHead(s, pill) +
+        '<div class="meta">' +
+          '<span>集合 ' + esc(s.assemble) + '</span>' +
+          '<span>予約 <b>' + s.booked + '</b><small>/' + capacity + '</small> 名・' + active.length + '件</span>' +
+          (active.length ? '<span>入場 <b>' + entered + '</b><small>/' + active.length + '</small> 件</span>' : '') +
+        '</div>' +
+        (active.length ? '<div class="meter" aria-hidden="true"><i style="width:' + Math.round(entered / active.length * 100) + '%"></i></div>' : '') +
+      '</summary>' +
+      '<div class="acc-body">' + (items || '<p class="note acc-empty">予約はありません</p>') + '</div>' +
+      '</details></div>';
+  }
+
+  /** 星の表示。v は 0〜5（小数可）。塗りの幅で端数を表す */
+  function stars(v) {
+    return '<span class="stars" aria-label="★' + v + '"><span class="stars-bg">★★★★★</span>' +
+      '<span class="stars-fg" style="width:' + (v / 5 * 100) + '%">★★★★★</span></span>';
+  }
+
+  /** レビューのまとめ。★は全体だけ集計し、感想はサーバーがシャッフルした順に並べる */
+  function loadReviews() {
+    return call('adminGetReviews', token).then(function (d) {
+      show('screen-main');
+      if (d.disabled) {
+        $('reviews').innerHTML = '<div class="section-label">REVIEW</div>' +
+          '<div class="card"><p class="text">アンケートは、スプレッドシートの「設定」シートでオフになっています。</p>' +
+          '<p class="note mt">オフの間は、メールにアンケートのリンクが入らず、回答も受け付けません。</p></div>';
+        return;
+      }
+      if (d.locked) {
+        $('reviews').innerHTML = '<div class="section-label">REVIEW</div>' +
+          '<div class="card"><div class="bigtime"><div class="bigtime-label">RESULTS FROM</div>' +
+          '<div class="bigtime-value">' + esc(d.viewFrom) + '</div></div>' +
+          '<p class="note center"><span class="nb">アンケートの結果は、</span><span class="nb">この時刻から見られます。</span><br><span class="nb">スプレッドシートの「レビュー」シートも、</span><span class="nb">それまでは見ないでください。</span></p></div>';
+        return;
+      }
+      if (!d.count) {
+        $('reviews').innerHTML = '<div class="section-label">REVIEW</div>' +
+          '<div class="card"><p class="note">まだ回答はありません。</p></div>';
+        return;
+      }
+      var bars = [5, 4, 3, 2, 1].map(function (n) {
+        var c = d.dist[n - 1];
+        var pct = Math.round(c / d.count * 100);
+        return '<div class="dist-row"><span>★' + n + '</span>' +
+          '<span class="meter"><i style="width:' + pct + '%"></i></span>' +
+          '<span class="dist-pct">' + pct + '%</span></div>';
+      }).join('');
+      var list = d.comments.map(function (c) {
+        return '<div class="cmt">' +
+          '<div class="cmt-head">' + stars(c.rating) + '<span class="badge">' + esc(c.group) + '</span></div>' +
+          '<div class="cmt-text">' + esc(c.comment) + '</div></div>';
+      }).join('');
+      $('reviews').innerHTML =
+        '<div class="section-label">SCORE</div>' +
+        '<div class="card">' +
+          '<div class="score"><span class="score-num">' + d.average.toFixed(1) + '</span>' + stars(d.average) + '</div>' +
+          '<p class="note mt">評価 ' + d.count + '件</p>' +
+          '<div class="dist">' + bars + '</div>' +
+        '</div>' +
+        '<div class="section-label">COMMENTS</div>' +
+        '<p class="note" style="margin:0 2px 10px">感想 ' + d.comments.length + '件</p>' +
+        '<div class="card">' + (list || '<p class="note">感想の書かれた回答はまだありません。</p>') + '</div>';
+    }).catch(handleFail);
+  }
+
+  function refresh() {
+    return tab === 'rev' ? loadReviews() : load();
+  }
+
+  document.querySelector('.seg').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-tab]');
+    if (!b || b.disabled) return;
+    tab = b.dataset.tab;
+    document.querySelectorAll('.seg .seg-btn').forEach(function (x) { x.classList.toggle('on', x === b); });
+    $('view-res').classList.toggle('hidden', tab !== 'res');
+    $('view-rev').classList.toggle('hidden', tab !== 'rev');
+    setError('');
+    refresh();
+  });
+
+  // 入場チェック。押した時点で表示を変え、失敗したら元に戻す
+  $('shows').addEventListener('change', function (e) {
+    var box = e.target.closest('input[data-checkin]');
+    if (!box) return;
+    var checked = box.checked;
+    var row = box.closest('.res');
+    row.classList.toggle('in', checked);
+    box.disabled = true;
+    busy = true;
+    call('adminSetCheckin', token, box.dataset.checkin, checked).then(function (res) {
+      if (!res.ok) throw new Error(res.message);
+      setError('');
+      return load(); // 入場の件数を更新する
+    }).catch(function (err) {
+      box.checked = !checked;
+      row.classList.toggle('in', !checked);
+      handleFail(err);
+    }).then(function () {
+      box.disabled = false;
+      busy = false;
+    });
+  });
+
+  $('reload').addEventListener('click', load);
+  $('logout').addEventListener('click', function () {
+    sessionStorage.removeItem('adminToken');
+    token = null;
+    show('screen-login');
+  });
+
+  setInterval(function () {
+    // レビューは読んでいる途中で並びが変わらないよう、自動更新しない
+    if (token && !busy && tab === 'res' && !$('screen-main').classList.contains('hidden')) load();
+  }, 60000);
+
+  if (token) load(); else show('screen-login');
+</script>
+</body>
+</html>
