@@ -345,6 +345,10 @@ select.input{appearance:none;-webkit-appearance:none;padding-right:46px;cursor:p
   </header>
   <div id="error" class="alert alert--error hidden" role="alert"></div>
 
+  <section id="screen-loading" data-screen>
+    <div class="loading">読み込み中…</div>
+  </section>
+
   <section id="screen-login" data-screen class="hidden">
     <div class="section-label">LOGIN</div>
     <form class="card" id="loginForm">
@@ -495,18 +499,24 @@ select.input{appearance:none;-webkit-appearance:none;padding-right:46px;cursor:p
       show('screen-login');
     } else {
       setError('エラー: ' + (err && err.message ? err.message : err));
+      // 読み込み中のまま失敗したら、ログイン画面に戻す
+      if (!$('screen-loading').classList.contains('hidden')) show('screen-login');
     }
   }
 
   $('loginForm').addEventListener('submit', function (e) {
     e.preventDefault();
+    setError('');
+    show('screen-loading'); // ログインとデータの読み込みに数秒かかるので、その間は「読み込み中…」
     call('adminLogin', $('password').value).then(function (res) {
-      if (!res.ok) return setError(res.message);
+      if (!res.ok) {
+        show('screen-login');
+        return setError(res.message);
+      }
       token = res.token;
       sessionStorage.setItem('adminToken', token);
       $('password').value = '';
-      setError('');
-      refresh();
+      return refresh();
     }).catch(handleFail);
   });
 
