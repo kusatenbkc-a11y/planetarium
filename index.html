@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<!--
+  プラネタリウム予約の「埋め込みページ」。Google 以外の場所（GitHub Pages）に置く。
+  予約ページ（Apps Script）を全画面の iframe で開くだけのページ。
+  Safari で Google にログインしていると、予約ページを直接開いたときに「現在ファイルを開くことができません」になる。
+  別ドメインの iframe には Safari がログイン情報を送らないので、ここ経由なら開ける。
+  ?page=my&r=…&k=… などの続き（キャンセルページ・アンケート）は、そのまま予約ページに渡す。
+  このファイルは reception リポジトリの embed/index.html が元。直したら公開先にも置き直す。
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>プラネタリウム予約 — 草津天文研究会</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #fff; }
+  iframe { display: block; border: 0; width: 100%; height: 100%; height: 100dvh; }
+</style>
+</head>
+<body>
+<iframe id="app" title="プラネタリウム予約"></iframe>
+<script>
+  var EXEC = 'https://script.google.com/macros/s/AKfycbzH36ZQbyyl277No8g7EK4kCjguIHqLbQ_XzwOussEdOTdfs84W8tgzO7ItxKT4aiZ3/exec';
+  var from = new URLSearchParams(location.search);
+  var to = new URLSearchParams();
+  ['page', 'r', 'k'].forEach(function (n) { if (from.get(n)) to.set(n, from.get(n)); });
+  to.set('embed', '1');
+  document.getElementById('app').src = EXEC + '?' + to.toString();
+</script>
+</body>
+</html>
