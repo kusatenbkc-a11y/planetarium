@@ -415,7 +415,12 @@ select.input{appearance:none;-webkit-appearance:none;padding-right:46px;cursor:p
   function dsTitle(s) {
     if (!s.title) return esc(s.start) + '–' + esc(s.end) + ' の回';
     var t = String(s.title), at = t.indexOf('|');
-    var lines = function (x) { return x.trim().split(/\s*\n\s*/).map(esc).join('<br>'); };
+    // 改行のあとの行頭の空白は字下げとして残す（HTML では詰められてしまうので &nbsp; にする）
+    var lines = function (x) {
+      return x.trim().split(/[ \t]*\n/).map(function (l) {
+        return esc(l).replace(/^ +/, function (sp) { return sp.replace(/ /g, '&nbsp;'); });
+      }).join('<br>');
+    };
     if (at < 0) return lines(t);
     var sub = t.slice(at + 1).trim();
     return lines(t.slice(0, at)) + (sub ? '<span class="sub">' + lines(sub) + '</span>' : '');
