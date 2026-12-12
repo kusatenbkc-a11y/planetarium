@@ -547,7 +547,7 @@ select.input{appearance:none;-webkit-appearance:none;padding-right:46px;cursor:p
     return call('adminGetData', token).then(function (d) {
       show('screen-main');
       capacity = d.capacity;
-      // レビューは18:00まで開けない（サーバーも18:00まではデータを返さない）。
+      // レビューは REVIEW_VIEW_FROM まで開けない（サーバーもそれまではデータを返さない）。
       // 「設定」でオフのときは押せるようにして、オフになっていることを表示する
       var revTab = document.querySelector('.seg .seg-btn[data-tab="rev"]');
       var locked = d.reviewEnabled && !d.reviewOpen;
