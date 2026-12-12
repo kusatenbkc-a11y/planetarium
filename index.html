@@ -385,6 +385,23 @@ select.input{appearance:none;-webkit-appearance:none;padding-right:46px;cursor:p
     </section>
   </section>
 
+  <!-- 1.5 年齢の確認（対象年齢が R18 などの公演だけ） -->
+  <section id="screen-age" data-screen class="hidden">
+    <div class="section-label">AGE CHECK</div>
+    <div class="card">
+      <div id="ageShow"></div>
+      <div class="center mt">
+        <h2 class="heading"><span id="ageMin"></span>歳以上ですか？</h2>
+        <p class="note">この公演は、<span class="nb"><span id="ageMin2"></span>歳未満の方はご覧いただけません。</span><span class="nb">ご一緒に来場される方も含めてお答えください。</span></p>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn" id="ageNo">いいえ</button>
+        <button type="button" class="btn btn--primary" id="ageYes">はい</button>
+      </div>
+    </div>
+    <p class="foot">KUSATSU ASTRONOMICAL SOCIETY</p>
+  </section>
+
   <!-- 2. 入力 -->
   <section id="screen-form" data-screen class="hidden">
     <div class="section-label">ENTRY</div>
@@ -548,6 +565,7 @@ select.input{appearance:none;-webkit-appearance:none;padding-right:46px;cursor:p
 
 <script>
   var data = null;
+  var AGE_GATE_NO_URL = "https://www.youtubekids.com/";
   var selected = null;
   var formValue = null;
   var sending = false;
@@ -702,8 +720,18 @@ select.input{appearance:none;-webkit-appearance:none;padding-right:46px;cursor:p
     var btn = e.target.closest('button[data-id]');
     if (!btn || btn.disabled) return;
     selected = data.shows.filter(function (s) { return s.id === Number(btn.dataset.id); })[0];
-    openForm();
+    // 対象年齢が R18 などの公演は、入力の前に年齢を確かめる
+    var min = /^R(\d+)$/i.exec(selected.age || '');
+    if (!min) return openForm();
+    setError('');
+    $('ageShow').innerHTML = dsShowHead(selected);
+    $('ageMin').textContent = $('ageMin2').textContent = min[1];
+    show('screen-age');
   });
+
+  $('ageYes').addEventListener('click', openForm);
+  // 「いいえ」は、子ども向けのサイトへ移す（Config.gs の AGE_GATE_NO_URL）
+  $('ageNo').addEventListener('click', function () { location.href = AGE_GATE_NO_URL; });
 
   function openForm() {
     setError('');
