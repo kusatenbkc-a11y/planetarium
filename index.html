@@ -251,6 +251,11 @@ select.input{appearance:none;-webkit-appearance:none;padding-right:46px;cursor:p
   box-shadow:inset 0 1px 0 #fff,inset 0 -6px 10px -6px rgba(25,35,97,.18),0 0 0 1px rgba(201,164,90,.55),0 8px 18px -10px rgba(11,19,55,.4)}
 .mark::after{content:"";position:absolute;left:22px;top:14px;width:10px;height:20px;border:solid var(--navy-2);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
 
+/* 完了画面のキャンセルの入口（見出しのすぐ下に控えめに。区切り線で予約内容と分ける） */
+.done-cancel{margin-top:16px;padding-bottom:18px;border-bottom:1px solid var(--line);text-align:center}
+.done-cancel .btn{display:inline-flex}
+.done-cancel .note{margin-top:10px}
+
 /* 時刻を大きく見せる（〜から回答できます など） */
 .bigtime{margin:16px 0 6px;text-align:center}
 .bigtime-label{font-family:var(--font-en);font-size:10.5px;font-weight:700;letter-spacing:.3em;color:var(--navy-2)}
@@ -431,16 +436,15 @@ select.input{appearance:none;-webkit-appearance:none;padding-right:46px;cursor:p
         <span class="mark" aria-hidden="true"></span>
         <h2 class="heading">予約が完了しました</h2>
       </div>
+      <!-- キャンセルの入口は、スクロールしなくても見える位置に控えめに置く -->
+      <div class="done-cancel" id="doneCancel">
+        <a id="myLink" class="btn btn--sm">予約の確認・キャンセル<span class="btn-arrow" aria-hidden="true"></span></a>
+        <p class="note"><span class="nb">キャンセルは、予約完了メールの</span><span class="nb">リンクからも受け付けております</span><span class="nb">（開演時刻まで）。</span></p>
+      </div>
       <div id="doneAssemble"></div>
       <a id="calendarLink" class="btn mt" target="_blank" rel="noopener">カレンダーに登録</a>
       <div class="inset" id="doneShow"></div>
       <dl class="kv" id="doneList"></dl>
-      <div class="callout">
-        <p class="callout-title">キャンセルは予約完了メールからもできます</p>
-        <p class="text"><span class="nb">下のボタンのほか、</span><span class="nb">予約完了メールの</span><span class="nb"><b>「ご予約の確認・キャンセル」</b>の</span><span class="nb">リンクからも、</span><span class="nb"><b>開演時刻まで</b></span><span class="nb">ご自身で取り消せます。</span></p>
-        <p class="note">このブラウザでは、予約ページのトップからも開けます。</p>
-        <a id="myLink" class="btn">予約の確認・キャンセル<span class="btn-arrow" aria-hidden="true"></span></a>
-      </div>
       <div class="actions"><button type="button" class="btn" id="doneBack">公演一覧に戻る</button></div>
     </div>
     <p class="foot">KUSATSU ASTRONOMICAL SOCIETY</p>
@@ -744,7 +748,7 @@ select.input{appearance:none;-webkit-appearance:none;padding-right:46px;cursor:p
       var r = res.reservation;
       $('doneAssemble').innerHTML = assembleBox(r);
       $('calendarLink').href = calendarUrl(r);
-      $('myLink').classList.toggle('hidden', !res.myUrl);
+      $('doneCancel').classList.toggle('hidden', !res.myUrl);
       if (res.myUrl) {
         $('myLink').href = res.myUrl;
         rememberMine(r, res.myUrl);
