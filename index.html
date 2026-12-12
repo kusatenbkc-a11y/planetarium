@@ -399,6 +399,7 @@ select.input{appearance:none;-webkit-appearance:none;padding-right:46px;cursor:p
         <button type="button" class="btn btn--primary" id="ageYes">はい</button>
       </div>
     </div>
+    <div class="actions"><button type="button" class="btn" id="ageBack">公演一覧に戻る</button></div>
     <p class="foot">KUSATSU ASTRONOMICAL SOCIETY</p>
   </section>
 
@@ -730,6 +731,7 @@ select.input{appearance:none;-webkit-appearance:none;padding-right:46px;cursor:p
   });
 
   $('ageYes').addEventListener('click', openForm);
+  $('ageBack').addEventListener('click', function () { setError(''); show('screen-list'); load(); });
   // 「いいえ」は、子ども向けのサイトへ移す（Config.gs の AGE_GATE_NO_URL）
   $('ageNo').addEventListener('click', function () { location.href = AGE_GATE_NO_URL; });
 
